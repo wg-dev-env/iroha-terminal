@@ -1335,6 +1335,7 @@ Please go to your subscriptions and cancel one of them!
         self?._mtConnect(alias: alias, kind: kind)
       },
       onPickSession: { [weak self] alias in self?._mtPickTmuxSession(alias: alias) },
+      onNewSession: { [weak self] alias in self?._mtConnectNewTmuxSession(alias: alias) },
       onNewConnection: { [weak self] in self?._mtShowConnectSheet() },
       onRename: { [weak self] key in self?._mtRenameSession(key) },
       onClose: { [weak self] key in self?._mtCloseSession(key) },
@@ -1582,6 +1583,11 @@ Please go to your subscriptions and cancel one of them!
           self?.dismiss(animated: true) {
             self?._mtPickTmuxSession(alias: alias)
           }
+        },
+        onNewSession: { [weak self] alias in
+          self?.dismiss(animated: true) {
+            self?._mtConnectNewTmuxSession(alias: alias)
+          }
         }
       )
     }
@@ -1630,6 +1636,30 @@ Please go to your subscriptions and cancel one of them!
   /// ホストの長押し「セッションを選ぶ…」。設定に関わらず一覧を出す
   private func _mtPickTmuxSession(alias: String) {
     _mtShowTmuxPicker(alias: alias, kind: .mosh)
+  }
+
+  /// ホストの長押し「新しいセッションで接続」（06 §5.1、2027-01-02）。
+  /// 最後に使ったセッションへ戻らず、サーバーにもこのウィンドウのタブにも無い最小の名前
+  /// （main → main-2 …）で必ず新しく開く。サーバーの名前を見ないと、開いていないだけの
+  /// 既存セッションへ `tmux new -A` でつながってしまうので、先に一覧を取る。
+  /// 取れなかったときは一覧（ピッカー）を出し、理由と再試行をそこで見せる
+  private func _mtConnectNewTmuxSession(alias: String) {
+    let base = TmuxAutoAttach.sanitizedSessionName(BKHosts.withHost(alias)?.tmuxSessionName)
+    Task { @MainActor [weak self] in
+      let result = await MTTmuxLister(alias: alias).list()
+      guard let self else { return }
+      guard case .sessions(let sessions) = result else {
+        self._mtShowTmuxPicker(alias: alias, kind: .mosh)
+        return
+      }
+      // 一覧を待つ間にタブが増減していることがあるので、開いている名前はここで数える
+      let open = Set(self._viewportsKeys.compactMap { key in
+        MTHostContext.shared.alias(for: key) == alias ? MTTmuxSession.shared.name(for: key) : nil
+      })
+      let name = MTTmuxSession.suggestNewName(
+        base: base, existing: Set(sessions.map(\.name)).union(open))
+      self._mtOpenTmuxSessions(alias: alias, kind: .mosh, names: [name])
+    }
   }
 
   /// tmux セッションピッカー（S17）を出す。選択後に接続する。
