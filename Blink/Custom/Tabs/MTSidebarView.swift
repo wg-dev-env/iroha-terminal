@@ -29,6 +29,8 @@ struct MTSidebarView: View {
   let onConnect: (String, MTConnectKind) -> Void
   /// サーバーの tmux セッション一覧から選んで開く。未指定なら項目を出さない
   var onPickSession: ((String) -> Void)? = nil
+  /// 最後のセッションへ戻らず、新しい tmux セッションで開く。未指定なら項目を出さない
+  var onNewSession: ((String) -> Void)? = nil
   let onNewConnection: () -> Void
   let onRename: (UUID) -> Void
   let onClose: (UUID) -> Void
@@ -209,6 +211,9 @@ struct MTSidebarView: View {
     .onTapGesture { onConnect(host.alias, .mosh) }
     .contextMenu {
       Button(MTConnectKind.mosh.label) { onConnect(host.alias, .mosh) }
+      if host.tmuxName != nil, let onNewSession {
+        Button("新しいセッションで接続") { onNewSession(host.alias) }
+      }
       if host.tmuxName != nil, let onPickSession {
         Button("セッションを選ぶ…") { onPickSession(host.alias) }
       }

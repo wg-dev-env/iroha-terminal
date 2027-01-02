@@ -137,6 +137,8 @@ struct MTHostsView: View {
   var onSFTP: ((String) -> Void)? = nil
   /// サーバーの tmux セッション一覧から選んで開く。未指定なら項目を出さない
   var onPickSession: ((String) -> Void)? = nil
+  /// 最後のセッションへ戻らず、新しい tmux セッションで開く。未指定なら項目を出さない
+  var onNewSession: ((String) -> Void)? = nil
 
   @EnvironmentObject private var nav: Nav
   @ObservedObject private var themeStore = MTThemeStore.shared
@@ -280,6 +282,9 @@ struct MTHostsView: View {
     .onTapGesture { onConnect(item.alias, .mosh) }
     .contextMenu {
       Button(MTConnectKind.mosh.label) { onConnect(item.alias, .mosh) }
+      if item.tmuxName != nil, let onNewSession {
+        Button("新しいセッションで接続") { onNewSession(item.alias) }
+      }
       if item.tmuxName != nil, let onPickSession {
         Button("セッションを選ぶ…") { onPickSession(item.alias) }
       }
